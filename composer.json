@@ -1,0 +1,24 @@
+{
+    "name": "tosend/tosend-php",
+    "description": "Official PHP SDK for the ToSend email API",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["email", "api", "tosend", "transactional"],
+    "homepage": "https://github.com/tosend/tosend-php",
+    "require": {
+        "php": ">=7.4",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "ToSend\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "ToSend",
+            "email": "support@tosend.io"
+        }
+    ]
+}
