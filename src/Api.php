@@ -207,7 +207,10 @@ class Api
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
 
-        curl_close($ch);
+        // A no-op since PHP 8.0 and deprecated in 8.5; still frees the handle on 7.4.
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($ch);
+        }
 
         if ($error) {
             throw new ToSendException('cURL error: ' . $error);
@@ -222,26 +225,5 @@ class Api
         }
 
         return $decoded;
-    }
-}
-
-class ToSendException extends \Exception
-{
-    private array $errors;
-
-    public function __construct(string $message, int $code = 0, array $errors = [])
-    {
-        parent::__construct($message, $code);
-        $this->errors = $errors;
-    }
-
-    /**
-     * Get validation errors.
-     *
-     * @return array
-     */
-    public function getErrors(): array
-    {
-        return $this->errors;
     }
 }

@@ -17,13 +17,14 @@ composer require tosend/tosend-php
 
 ### Without Composer
 
-This SDK is a single file with no external dependencies. You can use it without Composer:
+The SDK has no external dependencies, so you can use it without Composer:
 
-1. Download [`src/Api.php`](https://github.com/tosend/tosend-php/blob/main/src/Api.php) from this repository
-2. Place it anywhere in your project
-3. Include it in your code:
+1. Download [`src/Api.php`](https://github.com/tosend/tosend-php/blob/master/src/Api.php) and [`src/ToSendException.php`](https://github.com/tosend/tosend-php/blob/master/src/ToSendException.php) (plus [`src/AdminApi.php`](https://github.com/tosend/tosend-php/blob/master/src/AdminApi.php) for the Admin API)
+2. Place them anywhere in your project
+3. Include them in your code:
 
 ```php
+require_once 'path/to/ToSendException.php';
 require_once 'path/to/Api.php';
 
 $tosend = new ToSend\Api('tsend_your_api_key');
@@ -139,13 +140,42 @@ foreach ($response['results'] as $result) {
 ```php
 $info = $tosend->getAccountInfo();
 
-echo "Account: " . $info['account']['title'] . "\n";
-echo "Emails this month: " . $info['account']['emails_usage_this_month'] . "\n";
+echo "Status: " . $info['account']['status'] . "\n";
+echo "Credits: " . ($info['account']['credit_balance'] ?? 'unlimited') . "\n";
 
 foreach ($info['domains'] as $domain) {
     echo $domain['domain_name'] . ": " . $domain['verification_status'] . "\n";
 }
 ```
+
+## Admin API
+
+`ToSend\AdminApi` is a separate client for the [Admin API](https://tosend.com/docs/api/admin-api). It takes an admin key (`tsend_admin_...`) and refuses a sending key at construction. Each call needs the matching [scope](https://tosend.com/docs/api/admin-api#scopes) on the key.
+
+```php
+$admin = new \ToSend\AdminApi(getenv('TOSEND_ADMIN_KEY'));
+
+// Act on one of your client teams (sends X-Account-Id)
+$client = $admin->forAccount(4203);
+
+$domain = $client->createDomain('client.example.com');
+$detail = $client->getDomain($domain['id']);
+print_r($detail['dns_records']['dkim']); // show these records to your client
+
+// Needs api_keys:write and emails:send
+$key = $client->createSendingKey('Client: Acme Corp');
+echo $key['api_key']; // returned once, store it now
+
+// Needs emails:send
+$client->send([
+    'from'    => ['email' => 'hello@client.example.com'],
+    'to'      => [['email' => 'user@example.com']],
+    'subject' => 'Hi',
+    'html'    => '<p>Hello</p>',
+]);
+```
+
+Also available: `getInfo` (checks the key and lists its scopes), `listDomains`, `deleteDomain`, `listEmails`, `getEmail`, `listSuppressions`, `deleteSuppression`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `listSendingKeys`, `deleteSendingKey`, `listTeams`, `createTeam`, `updateTeam` and `batch`. List methods take `page` and `per_page` and return `data`, `total`, `page` and `per_page`.
 
 ## Error Handling
 
