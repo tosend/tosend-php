@@ -58,7 +58,8 @@ class Api
      *   - bcc: array (optional)
      *   - reply_to: array (optional) ['email' => string, 'name' => string (optional)]
      *   - headers: array (optional)
-     *   - attachments: array (optional) of ['type' => string, 'name' => string, 'content' => string (base64)]
+     *   - attachments: array (optional) of ['type' => string, 'name' => string, 'content' => string (base64),
+     *     'content_id' => string (optional: embeds it inline, reference it in the HTML as cid:<content_id>)]
      * @return array Response with message_id on success
      * @throws ToSendException
      */
