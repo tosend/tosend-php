@@ -4,7 +4,7 @@
  * ToSend PHP SDK — Admin API
  *
  * Account-level management: sending domains, delivery logs, suppressions,
- * webhooks, sending keys and client teams.
+ * webhooks, sending keys, client teams and inboxes.
  *
  * @version 1.0.0
  * @license MIT
@@ -342,13 +342,104 @@ class AdminApi
     }
 
     // -------------------------------------------------------------------------
+    // Inbox (receiving and shared inboxes). Scopes: inbox:read, inbox:write;
+    // sending needs inbox:send and emails:send. Inbox = ibx_ id or address.
+    // -------------------------------------------------------------------------
+
+    public function listInboxes(): array
+    {
+        return $this->request('GET', '/v2/inboxes')['data'] ?? [];
+    }
+
+    public function getInbox(string $inbox): array
+    {
+        return $this->request('GET', '/v2/inboxes/' . rawurlencode($inbox))['data'] ?? [];
+    }
+
+    /**
+     * @param array $params bucket (open|waiting|done), view (spam|trash), status, assignee, label, contact, after, limit
+     * @return array{data: array, next_cursor: ?string}
+     */
+    public function listThreads(string $inbox, array $params = []): array
+    {
+        return $this->request('GET', '/v2/inboxes/' . rawurlencode($inbox) . '/threads', [], $params);
+    }
+
+    public function searchThreads(string $inbox, string $q, ?int $limit = null): array
+    {
+        return $this->request('GET', '/v2/inboxes/' . rawurlencode($inbox) . '/search', [], ['q' => $q, 'limit' => $limit]);
+    }
+
+    public function getThread(string $inbox, string $thread): array
+    {
+        return $this->request('GET', $this->threadPath($inbox, $thread))['data'] ?? [];
+    }
+
+    /** @param array $change status, priority, assignee, labels, inbox, spam, trash */
+    public function updateThread(string $inbox, string $thread, array $change): array
+    {
+        return $this->request('PUT', $this->threadPath($inbox, $thread), $change)['data'] ?? [];
+    }
+
+    /**
+     * Reply in a thread from the inbox address.
+     *
+     * @param array $params text, html, to, cc, bcc, reply_all, status (e.g. 'solved')
+     */
+    public function replyToThread(string $inbox, string $thread, array $params, ?string $idempotencyKey = null): array
+    {
+        return $this->request('POST', $this->threadPath($inbox, $thread) . '/reply', $params, [], $idempotencyKey)['data'] ?? [];
+    }
+
+    public function forwardThread(string $inbox, string $thread, array $params, ?string $idempotencyKey = null): array
+    {
+        return $this->request('POST', $this->threadPath($inbox, $thread) . '/forward', $params, [], $idempotencyKey)['data'] ?? [];
+    }
+
+    /** A new thread. Workspaces on the watch tier can only reply: ToSendException 403 compose_not_allowed. */
+    public function sendFromInbox(string $inbox, array $params, ?string $idempotencyKey = null): array
+    {
+        return $this->request('POST', '/v2/inboxes/' . rawurlencode($inbox) . '/send', $params, [], $idempotencyKey)['data'] ?? [];
+    }
+
+    public function addNote(string $inbox, string $thread, string $body, array $mentions = []): array
+    {
+        return $this->request('POST', $this->threadPath($inbox, $thread) . '/notes', ['body' => $body, 'mentions' => $mentions])['data'] ?? [];
+    }
+
+    public function createDraft(string $inbox, array $params): array
+    {
+        return $this->request('POST', '/v2/inboxes/' . rawurlencode($inbox) . '/drafts', $params)['data'] ?? [];
+    }
+
+    public function sendDraft(string $inbox, string $draftId): array
+    {
+        return $this->request('POST', '/v2/inboxes/' . rawurlencode($inbox) . '/drafts/' . rawurlencode($draftId) . '/send')['data'] ?? [];
+    }
+
+    public function getMessageAttachments(string $inbox, string $messageId): array
+    {
+        return $this->request('GET', '/v2/inboxes/' . rawurlencode($inbox) . '/messages/' . rawurlencode($messageId) . '/attachments')['data'] ?? [];
+    }
+
+    public function replayMessage(string $inbox, string $messageId): array
+    {
+        return $this->request('POST', '/v2/inboxes/' . rawurlencode($inbox) . '/messages/' . rawurlencode($messageId) . '/replay')['data'] ?? [];
+    }
+
+    private function threadPath(string $inbox, string $thread): string
+    {
+        return '/v2/inboxes/' . rawurlencode($inbox) . '/threads/' . rawurlencode($thread);
+    }
+
+    // -------------------------------------------------------------------------
     // Internals
     // -------------------------------------------------------------------------
 
     /**
      * @throws ToSendException
      */
-    private function request(string $method, string $endpoint, array $data = [], array $query = []): array
+    private function request(string $method, string $endpoint, array $data = [], array $query = [], ?string $idempotencyKey = null): array
     {
         $url = $this->baseUrl . $endpoint;
 
@@ -368,6 +459,10 @@ class AdminApi
 
         if ($this->accountId !== null) {
             $headers[] = 'X-Account-Id: ' . $this->accountId;
+        }
+
+        if ($idempotencyKey !== null && $idempotencyKey !== '') {
+            $headers[] = 'Idempotency-Key: ' . $idempotencyKey;
         }
 
         $ch = curl_init();
