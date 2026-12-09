@@ -1,6 +1,6 @@
 {
     "name": "tosend/tosend-php",
-    "description": "Official PHP SDK for the ToSend email API",
+    "description": "Official PHP SDK for toSend, a transactional email service with a REST API and SMTP relay",
     "type": "library",
     "license": "MIT",
     "keywords": ["email", "api", "tosend", "transactional"],
